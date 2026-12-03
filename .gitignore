@@ -1,0 +1,12 @@
+/bin/
+/valet
+*.db
+*.db-*
+*.sqlite*
+*.bak
+*.log
+.env
+.env.*
+.DS_Store
+/coverage.out
+*.exe
