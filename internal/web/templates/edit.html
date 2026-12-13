@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>{{template "head" .}}</head>
+<body>
+  {{template "nav" .}}
+  <main class="shell narrow">
+    <a class="back-link" href="/wardrobe">← Back to wardrobe</a>
+    <section class="page-heading compact"><div><p class="eyebrow">Item {{.Item.ID}}</p><h1>Edit item</h1><p class="lede">Every wardrobe field, in one place.</p></div></section>
+    {{if .Saved}}<div class="notice success" role="status">Changes saved.</div>{{end}}
+    {{$i := .Item}}
+    <form method="post" action="/items/{{.Item.ID}}/edit" class="form-card stack-l">
+      <section class="form-section"><h2>Identity</h2><div class="form-grid two">
+        <label>Name<input name="name" value="{{.Item.Name}}" required></label>
+        <label>Category<select name="category" required>{{range .Categories}}<option value="{{.}}" {{if eq $i.Category .}}selected{{end}}>{{human .}}</option>{{end}}</select></label>
+        <label>Subcategory<input name="subcategory" value="{{.Item.Subcategory}}"></label>
+        <label>Brand<input name="brand" value="{{.Item.Brand}}"></label>
+        <label>Size<input name="size" value="{{.Item.Size}}"></label>
+        <label>Acquired on<input type="date" name="acquired_on" value="{{.Item.AcquiredOn}}"></label>
+      </div></section>
+
+      <section class="form-section"><h2>Style attributes</h2><div class="form-grid two">
+        <label>Colour<input name="colour" value="{{.Item.Colour}}"></label>
+        <label>Colour temperature<select name="colour_temp"><option value="">Not set</option>{{range $v := (list "warm" "cool" "neutral")}}<option value="{{$v}}" {{if eq $i.ColourTemp $v}}selected{{end}}>{{human $v}}</option>{{end}}</select></label>
+        <label>Formality<select name="formality"><option value="">Not set</option>{{range $v := (list "casual" "smart-casual" "office" "formal")}}<option value="{{$v}}" {{if eq $i.Formality $v}}selected{{end}}>{{human $v}}</option>{{end}}</select></label>
+        <label>Season<select name="season"><option value="">Not set</option>{{range $v := (list "summer" "winter" "transitional" "all-season")}}<option value="{{$v}}" {{if eq $i.Season $v}}selected{{end}}>{{human $v}}</option>{{end}}</select></label>
+      </div>
+      <label>Item-specific styling notes<textarea name="notes" rows="4">{{.Item.Notes}}</textarea></label>
+      <label>Image URL<input type="url" name="image_url" value="{{.Item.ImageURL}}" placeholder="https://…"></label>
+      </section>
+
+      <section class="form-section"><h2>Availability</h2><div class="form-grid two">
+        <label>Status<select name="status">{{range $v := (list "active" "holiday-only" "wishlist" "donated" "retired")}}<option value="{{$v}}" {{if eq $i.Status $v}}selected{{end}}>{{human $v}}</option>{{end}}</select></label>
+        <label>Location<select name="location"><option value="wardrobe" {{if eq .Item.Location "wardrobe"}}selected{{end}}>Wardrobe</option><option value="storage" {{if eq .Item.Location "storage"}}selected{{end}}>Storage</option></select></label>
+        <label>Cooldown override <span class="hint">days</span><input type="number" min="0" max="3650" name="cooldown_days" value="{{if .Item.CooldownOverride}}{{deref .Item.CooldownOverride}}{{end}}" placeholder="Category default: {{.Item.CooldownDefault}}"></label>
+        <label>Stale override <span class="hint">days</span><input type="number" min="0" max="3650" name="stale_days" value="{{if .Item.StaleOverride}}{{deref .Item.StaleOverride}}{{end}}" placeholder="Category default: {{.Item.StaleDefault}}"></label>
+      </div><p class="field-help">Leave an override blank to use the category default.</p></section>
+
+      <div class="form-actions"><button class="button primary" type="submit">Save changes</button><a href="/wardrobe">Cancel</a></div>
+    </form>
+  </main>
+</body>
+</html>

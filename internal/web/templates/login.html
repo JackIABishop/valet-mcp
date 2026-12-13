@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>{{template "head" .}}</head>
+<body class="login-body">
+  <main class="login-card">
+    <div class="brand login-brand"><span class="brand-mark">V</span><span>Valet</span></div>
+    <p class="eyebrow">Private wardrobe</p>
+    <h1>Everything you own,<br><em>properly considered.</em></h1>
+    <p class="muted">Use the same private token configured for the Valet connector.</p>
+    {{if .Error}}<div class="notice error" role="alert">{{.Error}}</div>{{end}}
+    <form method="post" action="/login" class="stack">
+      <label>Access token
+        <input type="password" name="token" autocomplete="current-password" required autofocus>
+      </label>
+      <button class="button primary" type="submit">Unlock wardrobe</button>
+    </form>
+  </main>
+</body>
+</html>

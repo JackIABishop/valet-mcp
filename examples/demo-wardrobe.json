@@ -1,0 +1,861 @@
+{
+  "valet": 1,
+  "settings": {
+    "instructions": "Valet holds Alex's wardrobe and what Alex has worn. You supply the styling judgement; nothing here picks outfits for you.\n\nCall get_style_brief first, every time, before building any fit. It returns every styling rule in full. There is no pagination: if a rule is not in what you received, it does not exist.\n\nThen call get_wardrobe for what Alex owns and get_rotation_state for what has gone stale. Valet does not store the weather: look up the forecast for the day.\n\nNever recommend an item marked on_cooldown: it was worn too recently and is in the wash.\n\nWhen Alex confirms a fit, record it with log_outfit straight away and show the fit card it returns."
+  },
+  "style_brief": [
+    {
+      "slug": "palette",
+      "title": "Palette",
+      "position": 10,
+      "body_md": "Alex suits a cool, high-contrast palette: navy, charcoal, black, white and pale blue.\n\n- Warm tones (rust, sand, olive, brown, stone) are fine, but as a set: warm pieces go with warm pieces.\n- Never put a warm shoe or belt with an otherwise cool outfit, or the reverse. Neutral (white, grey) goes with either.\n- Black and navy together is allowed when one is clearly the trouser."
+    },
+    {
+      "slug": "weather",
+      "title": "Weather",
+      "position": 20,
+      "body_md": "Check the forecast for the day before building a fit, and record it in log_outfit's weather.\n\n- Rain over 50%: raincoat or waxed jacket, and no suede.\n- Below 8°C: a knit layer or the overcoat.\n- Above 22°C: shorts are fine at the weekend, never in the office.\n- UV index 4 or more: add an SPF line."
+    },
+    {
+      "slug": "rotation",
+      "title": "Rotation",
+      "position": 30,
+      "body_md": "- Check get_rotation_state before suggesting anything. A good piece that has gone stale beats the usual favourite.\n- Steer towards fit directions under their fortnightly target.\n- Shoes and watches can repeat; tops and trousers should not repeat inside three days."
+    },
+    {
+      "slug": "office",
+      "title": "Office",
+      "position": 40,
+      "body_md": "Office days are Monday to Thursday. Smart-casual is the floor: no hoodies, no shorts, no trainers unless they are the clean white pair."
+    },
+    {
+      "slug": "fit-format",
+      "title": "Fit format",
+      "position": 50,
+      "body_md": "Give the fit as the card log_outfit returns, once Alex confirms. Before that, a short list of pieces is enough.\n\n- One line of description that explains the whole outfit. Do not justify each piece.\n- Mention any piece that has to come out of storage."
+    },
+    {
+      "slug": "push-back",
+      "title": "Push-back",
+      "position": 60,
+      "body_md": "If Alex asks for something that breaks a rule here, say so once, plainly, and offer the nearest version that does not. Then go with Alex's call."
+    }
+  ],
+  "directions": [
+    {
+      "name": "Office 1 — Oxford + tailored trousers + loafers",
+      "description": "The default office fit. Pale blue or white oxford, navy or charcoal trousers, black loafers.",
+      "occasion": "office",
+      "target_per_fortnight": 2.5
+    },
+    {
+      "name": "Office 2 — Crewneck over oxford",
+      "description": "Collar showing over a merino or lambswool crewneck. Cool tones only.",
+      "occasion": "office",
+      "target_per_fortnight": 2
+    },
+    {
+      "name": "Office 3 — Knit polo + chinos",
+      "description": "Warm set: rust polo, stone chinos, brown suede, brown belt.",
+      "occasion": "office",
+      "target_per_fortnight": 1.5
+    },
+    {
+      "name": "Casual A — Tee + jeans + trainers",
+      "description": "The no-think base for weekends.",
+      "occasion": "casual",
+      "target_per_fortnight": 2
+    },
+    {
+      "name": "Casual B — Layered weekend",
+      "description": "Quarter zip or crewneck over a tee, dark jeans, chelsea boots.",
+      "occasion": "casual",
+      "target_per_fortnight": 1.5
+    },
+    {
+      "name": "Evening — Black polo + black jeans",
+      "description": "All black, steel watch, silver ring.",
+      "occasion": "date-night"
+    },
+    {
+      "name": "Retired — Hoodie in the office",
+      "description": "Ruled out. Kept on record so it is never suggested.",
+      "occasion": "office",
+      "status": "retired"
+    }
+  ],
+  "items": [
+    {
+      "ref": "white-oxford",
+      "name": "White oxford shirt",
+      "category": "top",
+      "subcategory": "shirt",
+      "colour_temp": "neutral",
+      "colour": "white",
+      "formality": "office",
+      "season": "all-season"
+    },
+    {
+      "ref": "blue-oxford",
+      "name": "Pale blue oxford shirt",
+      "category": "top",
+      "subcategory": "shirt",
+      "colour_temp": "cool",
+      "colour": "pale blue",
+      "formality": "office",
+      "season": "all-season"
+    },
+    {
+      "ref": "navy-crew",
+      "name": "Navy merino crewneck",
+      "category": "top",
+      "subcategory": "crewneck",
+      "colour_temp": "cool",
+      "colour": "navy",
+      "formality": "smart-casual",
+      "season": "winter"
+    },
+    {
+      "ref": "charcoal-crew",
+      "name": "Charcoal lambswool crewneck",
+      "category": "top",
+      "subcategory": "crewneck",
+      "colour_temp": "cool",
+      "colour": "charcoal",
+      "formality": "smart-casual",
+      "season": "winter"
+    },
+    {
+      "ref": "oat-crew",
+      "name": "Oatmeal cotton crewneck",
+      "category": "top",
+      "subcategory": "crewneck",
+      "colour_temp": "warm",
+      "colour": "oatmeal",
+      "formality": "smart-casual",
+      "season": "transitional"
+    },
+    {
+      "ref": "black-polo",
+      "name": "Black knit polo",
+      "category": "top",
+      "subcategory": "polo",
+      "colour_temp": "cool",
+      "colour": "black",
+      "formality": "smart-casual",
+      "season": "all-season",
+      "notes": "Buttons done up to the top, never tucked."
+    },
+    {
+      "ref": "rust-polo",
+      "name": "Rust knit polo",
+      "category": "top",
+      "subcategory": "polo",
+      "colour_temp": "warm",
+      "colour": "rust",
+      "formality": "smart-casual",
+      "season": "summer"
+    },
+    {
+      "ref": "white-tee",
+      "name": "White heavyweight tee",
+      "category": "top",
+      "subcategory": "tee",
+      "colour_temp": "neutral",
+      "colour": "white",
+      "formality": "casual",
+      "season": "all-season"
+    },
+    {
+      "ref": "grey-tee",
+      "name": "Grey marl tee",
+      "category": "top",
+      "subcategory": "tee",
+      "colour_temp": "neutral",
+      "colour": "grey",
+      "formality": "casual",
+      "season": "all-season"
+    },
+    {
+      "ref": "linen-shirt",
+      "name": "Sand linen shirt",
+      "category": "top",
+      "subcategory": "shirt",
+      "colour_temp": "warm",
+      "colour": "sand",
+      "formality": "casual",
+      "season": "summer",
+      "location": "storage",
+      "notes": "Worn open over a tee or with sleeves rolled. Never with tailored trousers."
+    },
+    {
+      "ref": "quarter-zip",
+      "name": "Grey quarter zip",
+      "category": "top",
+      "subcategory": "quarter-zip",
+      "colour_temp": "cool",
+      "colour": "mid grey",
+      "formality": "smart-casual",
+      "season": "transitional"
+    },
+    {
+      "ref": "grey-hoodie",
+      "name": "Heather grey hoodie",
+      "category": "top",
+      "subcategory": "hoodie",
+      "colour_temp": "neutral",
+      "colour": "grey",
+      "formality": "casual",
+      "season": "all-season",
+      "notes": "Home and weekends only."
+    },
+    {
+      "ref": "navy-trousers",
+      "name": "Navy tailored trousers",
+      "category": "bottom",
+      "subcategory": "trousers",
+      "colour_temp": "cool",
+      "colour": "navy",
+      "formality": "office",
+      "season": "all-season"
+    },
+    {
+      "ref": "charcoal-trousers",
+      "name": "Charcoal flannel trousers",
+      "category": "bottom",
+      "subcategory": "trousers",
+      "colour_temp": "cool",
+      "colour": "charcoal",
+      "formality": "office",
+      "season": "winter"
+    },
+    {
+      "ref": "stone-chinos",
+      "name": "Stone chinos",
+      "category": "bottom",
+      "subcategory": "chinos",
+      "colour_temp": "warm",
+      "colour": "stone",
+      "formality": "smart-casual",
+      "season": "all-season"
+    },
+    {
+      "ref": "dark-jeans",
+      "name": "Dark indigo jeans",
+      "category": "bottom",
+      "subcategory": "jeans",
+      "colour_temp": "cool",
+      "colour": "indigo",
+      "formality": "casual",
+      "season": "all-season"
+    },
+    {
+      "ref": "black-jeans",
+      "name": "Black jeans",
+      "category": "bottom",
+      "subcategory": "jeans",
+      "colour_temp": "cool",
+      "colour": "black",
+      "formality": "casual",
+      "season": "all-season"
+    },
+    {
+      "ref": "navy-shorts",
+      "name": "Navy chino shorts",
+      "category": "shorts",
+      "subcategory": "shorts",
+      "colour_temp": "cool",
+      "colour": "navy",
+      "formality": "casual",
+      "season": "summer",
+      "location": "storage"
+    },
+    {
+      "ref": "olive-shorts",
+      "name": "Olive shorts",
+      "category": "shorts",
+      "subcategory": "shorts",
+      "colour_temp": "warm",
+      "colour": "olive",
+      "formality": "casual",
+      "season": "summer",
+      "location": "storage"
+    },
+    {
+      "ref": "navy-overcoat",
+      "name": "Navy wool overcoat",
+      "category": "outerwear",
+      "subcategory": "overcoat",
+      "colour_temp": "cool",
+      "colour": "navy",
+      "formality": "office",
+      "season": "winter"
+    },
+    {
+      "ref": "waxed-jacket",
+      "name": "Olive waxed jacket",
+      "category": "outerwear",
+      "subcategory": "jacket",
+      "colour_temp": "warm",
+      "colour": "olive",
+      "formality": "casual",
+      "season": "transitional"
+    },
+    {
+      "ref": "raincoat",
+      "name": "Black raincoat",
+      "category": "outerwear",
+      "subcategory": "raincoat",
+      "colour_temp": "cool",
+      "colour": "black",
+      "formality": "smart-casual",
+      "season": "all-season"
+    },
+    {
+      "ref": "black-loafers",
+      "name": "Black penny loafers",
+      "category": "footwear",
+      "subcategory": "loafer",
+      "colour_temp": "cool",
+      "colour": "black",
+      "formality": "office",
+      "season": "all-season"
+    },
+    {
+      "ref": "brown-suede",
+      "name": "Brown suede loafers",
+      "category": "footwear",
+      "subcategory": "loafer",
+      "colour_temp": "warm",
+      "colour": "brown",
+      "formality": "smart-casual",
+      "season": "summer"
+    },
+    {
+      "ref": "white-trainers",
+      "name": "White leather trainers",
+      "category": "footwear",
+      "subcategory": "trainer",
+      "colour_temp": "neutral",
+      "colour": "white",
+      "formality": "smart-casual",
+      "season": "all-season",
+      "notes": "Kept clean. If they are scuffed, they are not office shoes."
+    },
+    {
+      "ref": "black-boots",
+      "name": "Black chelsea boots",
+      "category": "footwear",
+      "subcategory": "boot",
+      "colour_temp": "cool",
+      "colour": "black",
+      "formality": "smart-casual",
+      "season": "winter"
+    },
+    {
+      "ref": "navy-socks",
+      "name": "Navy ribbed socks",
+      "category": "sock",
+      "colour_temp": "cool",
+      "colour": "navy",
+      "formality": "office",
+      "season": "all-season"
+    },
+    {
+      "ref": "white-socks",
+      "name": "White sports socks",
+      "category": "sock",
+      "colour_temp": "neutral",
+      "colour": "white",
+      "formality": "casual",
+      "season": "all-season"
+    },
+    {
+      "ref": "black-belt",
+      "name": "Black leather belt",
+      "category": "belt",
+      "colour_temp": "cool",
+      "colour": "black",
+      "formality": "office",
+      "season": "all-season"
+    },
+    {
+      "ref": "brown-belt",
+      "name": "Brown leather belt",
+      "category": "belt",
+      "colour_temp": "warm",
+      "colour": "brown",
+      "formality": "smart-casual",
+      "season": "all-season"
+    },
+    {
+      "ref": "steel-watch",
+      "name": "Steel field watch",
+      "category": "watch",
+      "colour_temp": "cool",
+      "colour": "steel",
+      "formality": "smart-casual",
+      "season": "all-season",
+      "notes": "Black strap for cool palettes, tan strap for warm."
+    },
+    {
+      "ref": "gold-watch",
+      "name": "Gold dress watch",
+      "category": "watch",
+      "colour_temp": "warm",
+      "colour": "gold",
+      "formality": "formal",
+      "season": "all-season"
+    },
+    {
+      "ref": "fitness-band",
+      "name": "Black fitness band",
+      "category": "wearable",
+      "colour_temp": "neutral",
+      "colour": "black",
+      "formality": "casual",
+      "season": "all-season"
+    },
+    {
+      "ref": "tortoise-sunglasses",
+      "name": "Tortoiseshell sunglasses",
+      "category": "sunglasses",
+      "colour_temp": "warm",
+      "colour": "tortoiseshell",
+      "formality": "casual",
+      "season": "all-season"
+    },
+    {
+      "ref": "black-sunglasses",
+      "name": "Black wayfarer sunglasses",
+      "category": "sunglasses",
+      "colour_temp": "cool",
+      "colour": "black",
+      "formality": "casual",
+      "season": "all-season"
+    },
+    {
+      "ref": "silver-ring",
+      "name": "Silver signet ring",
+      "category": "jewellery",
+      "subcategory": "ring",
+      "colour_temp": "cool",
+      "colour": "silver",
+      "formality": "smart-casual",
+      "season": "all-season"
+    },
+    {
+      "ref": "leather-bag",
+      "name": "Brown leather holdall",
+      "category": "bag",
+      "colour_temp": "warm",
+      "colour": "brown",
+      "formality": "smart-casual",
+      "season": "all-season"
+    },
+    {
+      "ref": "citrus",
+      "name": "Citrus cologne",
+      "category": "fragrance",
+      "colour_temp": "neutral",
+      "formality": "casual",
+      "season": "summer"
+    },
+    {
+      "ref": "woody",
+      "name": "Cedar and vetiver eau de parfum",
+      "category": "fragrance",
+      "colour_temp": "neutral",
+      "formality": "smart-casual",
+      "season": "winter"
+    },
+    {
+      "ref": "navy-gilet",
+      "name": "Navy padded gilet",
+      "category": "outerwear",
+      "subcategory": "gilet",
+      "colour_temp": "cool",
+      "colour": "navy",
+      "formality": "casual",
+      "season": "transitional",
+      "status": "wishlist",
+      "notes": "Wanted for cold mornings on the bike."
+    },
+    {
+      "ref": "grey-trousers",
+      "name": "Mid grey tailored trousers",
+      "category": "bottom",
+      "subcategory": "trousers",
+      "colour_temp": "cool",
+      "colour": "mid grey",
+      "formality": "office",
+      "season": "all-season",
+      "status": "wishlist"
+    }
+  ],
+  "outfits": [
+    {
+      "worn_on": "2026-01-05",
+      "title": "Monday office",
+      "description": "Classic blue and navy, nothing to think about.",
+      "occasion": "office",
+      "direction": "Office 1 — Oxford + tailored trousers + loafers",
+      "weather": {
+        "emoji": "☁️",
+        "temp_c": 7,
+        "low_c": 3,
+        "rain_pct": 20,
+        "conditions": "Overcast"
+      },
+      "pieces": [
+        {
+          "item": "navy-socks",
+          "role": "socks"
+        },
+        {
+          "item": "blue-oxford",
+          "role": "top"
+        },
+        {
+          "item": "navy-trousers",
+          "role": "trousers"
+        },
+        {
+          "item": "navy-overcoat",
+          "role": "layer"
+        },
+        {
+          "item": "black-belt",
+          "role": "belt"
+        },
+        {
+          "item": "black-loafers",
+          "role": "shoes"
+        },
+        {
+          "item": "steel-watch",
+          "role": "watch",
+          "detail": "black strap"
+        }
+      ]
+    },
+    {
+      "worn_on": "2026-01-06",
+      "title": "Office + client lunch",
+      "description": "Charcoal on charcoal with the collar doing the work.",
+      "occasion": "office",
+      "direction": "Office 2 — Crewneck over oxford",
+      "weather": {
+        "emoji": "🌧️",
+        "temp_c": 6,
+        "low_c": 2,
+        "rain_pct": 70,
+        "conditions": "Rain"
+      },
+      "extras_note": "Umbrella",
+      "pieces": [
+        {
+          "item": "navy-socks",
+          "role": "socks"
+        },
+        {
+          "item": "white-oxford",
+          "role": "top"
+        },
+        {
+          "item": "charcoal-crew",
+          "role": "layer"
+        },
+        {
+          "item": "charcoal-trousers",
+          "role": "trousers"
+        },
+        {
+          "item": "raincoat",
+          "role": "layer"
+        },
+        {
+          "item": "black-belt",
+          "role": "belt"
+        },
+        {
+          "item": "black-loafers",
+          "role": "shoes"
+        },
+        {
+          "item": "steel-watch",
+          "role": "watch",
+          "detail": "black strap"
+        }
+      ]
+    },
+    {
+      "worn_on": "2026-01-08",
+      "title": "Office",
+      "description": "Grey and navy, quarter zip over the oxford.",
+      "occasion": "office",
+      "direction": "Office 2 — Crewneck over oxford",
+      "weather": {
+        "emoji": "🌤️",
+        "temp_c": 9,
+        "low_c": 4,
+        "rain_pct": 10,
+        "conditions": "Sunny spells"
+      },
+      "pieces": [
+        {
+          "item": "navy-socks",
+          "role": "socks"
+        },
+        {
+          "item": "blue-oxford",
+          "role": "top"
+        },
+        {
+          "item": "quarter-zip",
+          "role": "layer"
+        },
+        {
+          "item": "navy-trousers",
+          "role": "trousers"
+        },
+        {
+          "item": "black-belt",
+          "role": "belt"
+        },
+        {
+          "item": "black-loafers",
+          "role": "shoes"
+        },
+        {
+          "item": "steel-watch",
+          "role": "watch",
+          "detail": "black strap"
+        }
+      ]
+    },
+    {
+      "worn_on": "2026-01-10",
+      "title": "Saturday",
+      "description": "Tee, jeans, trainers. Nothing more needed.",
+      "occasion": "casual",
+      "direction": "Casual A — Tee + jeans + trainers",
+      "weather": {
+        "emoji": "☀️",
+        "temp_c": 10,
+        "low_c": 5,
+        "rain_pct": 0,
+        "conditions": "Clear"
+      },
+      "pieces": [
+        {
+          "item": "white-socks",
+          "role": "socks"
+        },
+        {
+          "item": "white-tee",
+          "role": "top"
+        },
+        {
+          "item": "dark-jeans",
+          "role": "trousers"
+        },
+        {
+          "item": "waxed-jacket",
+          "role": "layer"
+        },
+        {
+          "item": "white-trainers",
+          "role": "shoes"
+        },
+        {
+          "item": "fitness-band",
+          "role": "wearable"
+        }
+      ]
+    },
+    {
+      "worn_on": "2026-01-12",
+      "title": "Monday office",
+      "description": "White and navy, clean and sharp.",
+      "occasion": "office",
+      "direction": "Office 1 — Oxford + tailored trousers + loafers",
+      "weather": {
+        "emoji": "☁️",
+        "temp_c": 8,
+        "low_c": 4,
+        "rain_pct": 30,
+        "conditions": "Cloudy"
+      },
+      "pieces": [
+        {
+          "item": "navy-socks",
+          "role": "socks"
+        },
+        {
+          "item": "white-oxford",
+          "role": "top"
+        },
+        {
+          "item": "navy-trousers",
+          "role": "trousers"
+        },
+        {
+          "item": "navy-overcoat",
+          "role": "layer"
+        },
+        {
+          "item": "black-belt",
+          "role": "belt"
+        },
+        {
+          "item": "black-loafers",
+          "role": "shoes"
+        },
+        {
+          "item": "steel-watch",
+          "role": "watch",
+          "detail": "black strap"
+        }
+      ]
+    },
+    {
+      "worn_on": "2026-01-14",
+      "title": "Office",
+      "description": "Navy merino over pale blue, overcoat for the walk in.",
+      "occasion": "office",
+      "direction": "Office 2 — Crewneck over oxford",
+      "weather": {
+        "emoji": "🌥️",
+        "temp_c": 5,
+        "low_c": 1,
+        "rain_pct": 10,
+        "conditions": "Cold, bright later"
+      },
+      "pieces": [
+        {
+          "item": "navy-socks",
+          "role": "socks"
+        },
+        {
+          "item": "blue-oxford",
+          "role": "top"
+        },
+        {
+          "item": "navy-crew",
+          "role": "layer"
+        },
+        {
+          "item": "charcoal-trousers",
+          "role": "trousers"
+        },
+        {
+          "item": "navy-overcoat",
+          "role": "layer"
+        },
+        {
+          "item": "black-belt",
+          "role": "belt"
+        },
+        {
+          "item": "black-loafers",
+          "role": "shoes"
+        },
+        {
+          "item": "steel-watch",
+          "role": "watch",
+          "detail": "black strap"
+        }
+      ]
+    },
+    {
+      "worn_on": "2026-01-16",
+      "title": "Dinner out",
+      "description": "All black, steel and silver.",
+      "occasion": "date-night",
+      "direction": "Evening — Black polo + black jeans",
+      "weather": {
+        "emoji": "🌙",
+        "temp_c": 4,
+        "low_c": 2,
+        "rain_pct": 0,
+        "conditions": "Clear, cold"
+      },
+      "pieces": [
+        {
+          "item": "black-polo",
+          "role": "top"
+        },
+        {
+          "item": "black-jeans",
+          "role": "trousers"
+        },
+        {
+          "item": "raincoat",
+          "role": "layer"
+        },
+        {
+          "item": "black-boots",
+          "role": "shoes"
+        },
+        {
+          "item": "steel-watch",
+          "role": "watch",
+          "detail": "black strap"
+        },
+        {
+          "item": "silver-ring",
+          "role": "ring"
+        },
+        {
+          "item": "woody",
+          "role": "fragrance"
+        }
+      ]
+    },
+    {
+      "worn_on": "2026-01-17",
+      "title": "Weekend walk",
+      "description": "Grey quarter zip over a tee, boots for the mud.",
+      "occasion": "casual",
+      "direction": "Casual B — Layered weekend",
+      "weather": {
+        "emoji": "🌦️",
+        "temp_c": 7,
+        "low_c": 3,
+        "rain_pct": 40,
+        "conditions": "Showers"
+      },
+      "pieces": [
+        {
+          "item": "white-socks",
+          "role": "socks"
+        },
+        {
+          "item": "grey-tee",
+          "role": "top"
+        },
+        {
+          "item": "quarter-zip",
+          "role": "layer"
+        },
+        {
+          "item": "dark-jeans",
+          "role": "trousers"
+        },
+        {
+          "item": "waxed-jacket",
+          "role": "layer"
+        },
+        {
+          "item": "black-boots",
+          "role": "shoes"
+        },
+        {
+          "item": "fitness-band",
+          "role": "wearable"
+        }
+      ]
+    }
+  ]
+}

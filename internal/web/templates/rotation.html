@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>{{template "head" .}}</head>
+<body>
+  {{template "nav" .}}
+  <main class="shell">
+    <section class="page-heading">
+      <div><p class="eyebrow">What is being overlooked</p><h1>Rotation gaps</h1><p class="lede">Surface dormant pieces and keep fit directions moving.</p></div>
+    </section>
+
+    <section class="rotation-section">
+      <div class="section-heading"><div><p class="eyebrow">Past fortnight</p><h2>Direction health</h2></div></div>
+      <div class="direction-grid">
+        {{range .Directions}}
+        <article class="direction-card">
+          <div class="card-topline"><span class="category">{{human .Occasion}}</span><span>{{.WearsLast14Days}} wears</span></div>
+          <h3>{{.Name}}</h3>
+          {{if .TargetPerFortnight}}
+          <progress class="meter" value="{{.WearsLast14Days}}" max="{{.TargetPerFortnight}}" aria-label="{{.WearsLast14Days}} wears against fortnightly target">{{.WearsLast14Days}} of {{.TargetPerFortnight}}</progress>
+          <p class="muted">Target {{.TargetPerFortnight}} per fortnight{{if .LastWorn}} · last {{.LastWorn}}{{end}}</p>
+          {{else}}<p class="muted">No target set{{if .LastWorn}} · last {{.LastWorn}}{{end}}</p>{{end}}
+        </article>
+        {{else}}<div class="empty-state"><p>No active directions are configured.</p></div>{{end}}
+      </div>
+    </section>
+
+    <section class="rotation-section">
+      <div class="section-heading split-heading">
+        <div><p class="eyebrow">Clear-out view</p><h2>Not worn recently</h2></div>
+        <form method="get" action="/rotation" class="threshold-form"><label>Older than <input type="number" min="1" max="3650" name="days" value="{{.Threshold}}"> days</label><button class="button quiet" type="submit">Update</button></form>
+      </div>
+      <p class="result-line"><strong>{{.StaleTotal}}</strong> active items have been worn before but not in this window.</p>
+      <div class="stale-groups">
+        {{range .Stale}}
+        <section class="stale-group">
+          <h3>{{human .Category}} <span>{{len .Items}}</span></h3>
+          <div class="stale-list">
+            {{range .Items}}<a href="/items/{{.ID}}/edit"><span>{{.Name}}</span><small>Last worn {{.LastWorn}}</small></a>{{end}}
+          </div>
+        </section>
+        {{else}}<div class="empty-state"><h2>No gaps here</h2><p>Everything with a wear history has appeared inside this window.</p></div>{{end}}
+      </div>
+    </section>
+
+    <!-- Kept apart from the stale list on purpose. Until there is a fortnight
+         or two of logged fits most of the wardrobe sits here, and merging the
+         two would hide the handful of genuinely dormant pieces. -->
+    <section class="rotation-section">
+      <div class="section-heading"><div><p class="eyebrow">No history yet</p><h2>Never logged</h2></div></div>
+      <p class="result-line"><strong>{{.NeverWornTotal}}</strong> active items have never been recorded in a fit.</p>
+      <div class="stale-groups">
+        {{range .NeverWorn}}
+        <section class="stale-group">
+          <h3>{{human .Category}} <span>{{len .Items}}</span></h3>
+          <div class="stale-list">
+            {{range .Items}}<a href="/items/{{.ID}}/edit"><span>{{.Name}}</span><small>Never logged</small></a>{{end}}
+          </div>
+        </section>
+        {{else}}<div class="empty-state"><h2>Nothing unlogged</h2><p>Every active item has been worn at least once.</p></div>{{end}}
+      </div>
+    </section>
+  </main>
+</body>
+</html>

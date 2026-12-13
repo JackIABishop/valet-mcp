@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>{{template "head" .}}</head>
+<body>
+  {{template "nav" .}}
+  <main class="shell">
+    <section class="page-heading">
+      <div>
+        <p class="eyebrow">The full collection</p>
+        <h1>Wardrobe</h1>
+        <p class="lede">See the whole wardrobe at once, with wear history and availability attached.</p>
+      </div>
+      <a class="button primary" href="/log">Log what I wore</a>
+    </section>
+
+    {{$f := .Filters}}
+    <form method="get" action="/wardrobe" class="filter-panel" aria-label="Wardrobe filters">
+      <label>Category
+        <select name="category"><option value="">All categories</option>{{range .Categories}}<option value="{{.}}" {{if eq $f.Category .}}selected{{end}}>{{human .}}</option>{{end}}</select>
+      </label>
+      <label>Tone
+        <select name="tone"><option value="">All tones</option>{{range $v := (list "warm" "cool" "neutral")}}<option value="{{$v}}" {{if eq $f.ColourTemp $v}}selected{{end}}>{{human $v}}</option>{{end}}</select>
+      </label>
+      <label>Formality
+        <select name="formality"><option value="">All formalities</option>{{range $v := (list "casual" "smart-casual" "office" "formal")}}<option value="{{$v}}" {{if eq $f.Formality $v}}selected{{end}}>{{human $v}}</option>{{end}}</select>
+      </label>
+      <label>Season
+        <select name="season"><option value="">All seasons</option>{{range $v := (list "summer" "winter" "transitional" "all-season")}}<option value="{{$v}}" {{if eq $f.Season $v}}selected{{end}}>{{human $v}}</option>{{end}}</select>
+      </label>
+      <label>Status
+        <select name="status"><option value="all" {{if eq .Status "all"}}selected{{end}}>All statuses</option>{{range $v := (list "active" "holiday-only" "wishlist" "donated" "retired")}}<option value="{{$v}}" {{if eq $.Status $v}}selected{{end}}>{{human $v}}</option>{{end}}</select>
+      </label>
+      <div class="filter-actions"><button class="button primary" type="submit">Apply filters</button><a href="/wardrobe">Clear</a></div>
+    </form>
+
+    <div class="result-line"><strong>{{len .Items}}</strong> items</div>
+    {{if .Items}}
+    <section class="item-grid" aria-label="Wardrobe items">
+      {{range .Items}}
+      <article class="item-card {{if ne .Status "active"}}is-inactive{{end}}">
+        <div class="card-topline">
+          <span class="category">{{human .Category}}</span>
+          <span class="status status-{{.Status}}">{{human .Status}}</span>
+        </div>
+        <h2>{{.Name}}</h2>
+        {{if or .Brand .Colour}}<p class="item-detail">{{if .Brand}}{{.Brand}}{{end}}{{if and .Brand .Colour}} · {{end}}{{.Colour}}</p>{{end}}
+        <div class="chips">
+          {{if .ColourTemp}}<span>{{human .ColourTemp}}</span>{{end}}
+          {{if .Formality}}<span>{{human .Formality}}</span>{{end}}
+          {{if .Season}}<span>{{human .Season}}</span>{{end}}
+          {{if eq .Location "storage"}}<span>In storage</span>{{end}}
+        </div>
+        <div class="wear-line">
+          <div><strong>{{.WearCount}}</strong><span>wears</span></div>
+          <div><strong>{{if .NeverWorn}}Never{{else}}{{.LastWorn}}{{end}}</strong><span>last worn</span></div>
+        </div>
+        {{if .OnCooldown}}<div class="cooldown">On cooldown · {{.CooldownDays}} days</div>{{end}}
+        <a class="card-link" href="/items/{{.ID}}/edit">Edit item <span aria-hidden="true">→</span></a>
+      </article>
+      {{end}}
+    </section>
+    {{else}}
+    <div class="empty-state"><h2>No pieces match</h2><p>Clear one or two filters and the wardrobe will reappear.</p></div>
+    {{end}}
+  </main>
+</body>
+</html>

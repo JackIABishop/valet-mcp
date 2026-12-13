@@ -1,0 +1,8 @@
+.git
+.github
+*.db
+*.db-wal
+*.db-shm
+*.bak
+dist
+docs

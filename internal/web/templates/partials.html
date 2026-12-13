@@ -1,0 +1,31 @@
+{{define "head"}}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<title>{{.Title}} · Valet</title>
+<link rel="stylesheet" href="/assets/app.css">
+{{end}}
+
+{{define "nav"}}
+<header class="site-header">
+  <a class="brand" href="/wardrobe" aria-label="Valet wardrobe">
+    <span class="brand-mark">V</span>
+    <span>Valet</span>
+  </a>
+  <nav aria-label="Main navigation">
+    <a {{if eq .Page "wardrobe"}}aria-current="page"{{end}} href="/wardrobe">Wardrobe</a>
+    <a {{if eq .Page "log"}}aria-current="page"{{end}} href="/log">Log outfit</a>
+    <a {{if eq .Page "rotation"}}aria-current="page"{{end}} href="/rotation">Rotation</a>
+  </nav>
+  <form method="post" action="/logout" class="logout"><button type="submit">Lock</button></form>
+</header>
+{{end}}
+
+{{define "item-options"}}
+  <option value="">Choose an item…</option>
+  {{range .}}<option value="{{.ID}}">{{human .Category}} — {{.Name}}</option>{{end}}
+{{end}}
+
+{{define "role-options"}}
+  {{range .}}<option value="{{.Value}}">{{.Label}}</option>{{end}}
+{{end}}

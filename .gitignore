@@ -1,0 +1,9 @@
+# build output
+/valet
+/dist/
+
+# databases and backups
+*.db
+*.db-wal
+*.db-shm
+*.bak
