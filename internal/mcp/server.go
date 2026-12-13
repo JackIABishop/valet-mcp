@@ -2,9 +2,10 @@
 // to.
 //
 // The protocol is JSON-RPC 2.0, and it is implemented directly here rather than
-// through a client library. The message set Valet needs is small — initialize,
+// through an SDK. The message set Valet needs is small — initialize, ping,
 // tools/list, tools/call — and writing it out keeps the dependency surface at
-// zero for a server whose whole job is to be reliable first thing every morning.
+// zero for a server whose whole job is to be reliable first thing every
+// morning. docs/building-an-mcp-server.md walks through it.
 //
 // Transport is a detail: Serve takes an io.Reader and io.Writer, so stdio today
 // and HTTP later run the identical tool layer. A tool that behaves differently
@@ -20,10 +21,26 @@ import (
 	"io"
 )
 
-// protocolVersion is what Valet implements. If a client asks for a different
-// version we echo theirs back — the negotiation is advisory, and refusing to
-// talk to a slightly newer client helps nobody.
-const protocolVersion = "2025-06-18"
+// supportedVersions are the protocol revisions Valet speaks, newest first.
+//
+// Negotiation follows the specification: a client asking for one of these
+// gets it back; a client asking for anything else gets the newest, and
+// decides for itself whether it can carry on. Echoing an unknown version back
+// would claim support for a protocol nobody here has read.
+var supportedVersions = []string{"2025-06-18", "2025-03-26", "2024-11-05"}
+
+// LatestProtocolVersion is the newest revision Valet implements.
+func LatestProtocolVersion() string { return supportedVersions[0] }
+
+// SupportsVersion reports whether v is a revision Valet implements.
+func SupportsVersion(v string) bool {
+	for _, s := range supportedVersions {
+		if v == s {
+			return true
+		}
+	}
+	return false
+}
 
 // JSON-RPC error codes from the specification.
 const (
@@ -69,9 +86,43 @@ type Server struct {
 // that matter at the point of decision.
 type Tool struct {
 	Name        string
+	Title       string
 	Description string
 	InputSchema map[string]any
+
+	// OutputSchema, when set, declares the shape of the tool's JSON result.
+	// The result is then also returned as structuredContent, so a client can
+	// use it without parsing text.
+	OutputSchema map[string]any
+
+	Annotations Annotations
 	Handle      func(ctx context.Context, args json.RawMessage) (string, error)
+}
+
+// Annotations are hints a client uses to decide how carefully to treat a
+// tool: whether to ask before calling it, whether a retry is safe. They are
+// hints, not guarantees, and a client should not trust them from a server it
+// does not trust — which is why they describe behaviour honestly rather than
+// optimistically.
+type Annotations struct {
+	ReadOnly    bool // changes nothing
+	Destructive bool // may overwrite or remove what is already there
+	Idempotent  bool // calling twice with the same arguments does no more than once
+}
+
+func (a Annotations) wire(title string) map[string]any {
+	out := map[string]any{
+		"readOnlyHint":  a.ReadOnly,
+		"openWorldHint": false, // every tool works on the local database only
+	}
+	if title != "" {
+		out["title"] = title
+	}
+	if !a.ReadOnly {
+		out["destructiveHint"] = a.Destructive
+		out["idempotentHint"] = a.Idempotent
+	}
+	return out
 }
 
 // NewServer builds a server. Instructions are returned at initialize and sit in
@@ -170,8 +221,8 @@ func (s *Server) handleInitialize(req request) response {
 	_ = json.Unmarshal(req.Params, &params)
 
 	version := params.ProtocolVersion
-	if version == "" {
-		version = protocolVersion
+	if !SupportsVersion(version) {
+		version = LatestProtocolVersion()
 	}
 
 	return okResponse(req.ID, map[string]any{
@@ -196,9 +247,11 @@ func (s *Server) handleToolCall(ctx context.Context, req request) response {
 		return errorResponse(req.ID, codeInvalidParams, "could not read tool call parameters")
 	}
 
+	// The specification answers an unknown tool with invalid params: the
+	// method, tools/call, exists; the argument naming the tool is wrong.
 	tool, ok := s.byName[params.Name]
 	if !ok {
-		return errorResponse(req.ID, codeMethodNotFound, "unknown tool: "+params.Name)
+		return errorResponse(req.ID, codeInvalidParams, "unknown tool: "+params.Name)
 	}
 
 	text, err := tool.Handle(ctx, params.Arguments)
@@ -209,7 +262,17 @@ func (s *Server) handleToolCall(ctx context.Context, req request) response {
 		return okResponse(req.ID, toolResult(err.Error(), true))
 	}
 
-	return okResponse(req.ID, toolResult(text, false))
+	result := toolResult(text, false)
+	if tool.OutputSchema != nil {
+		// Text stays for clients that predate structured output; the same
+		// JSON goes alongside it for those that use it.
+		var structured map[string]any
+		if err := json.Unmarshal([]byte(text), &structured); err != nil {
+			return errorResponse(req.ID, codeInternalError, "tool "+tool.Name+" declared an output schema but returned non-JSON")
+		}
+		result["structuredContent"] = structured
+	}
+	return okResponse(req.ID, result)
 }
 
 func (s *Server) toolDescriptors() []map[string]any {
@@ -219,11 +282,19 @@ func (s *Server) toolDescriptors() []map[string]any {
 		if schema == nil {
 			schema = map[string]any{"type": "object", "properties": map[string]any{}}
 		}
-		out = append(out, map[string]any{
+		d := map[string]any{
 			"name":        t.Name,
 			"description": t.Description,
 			"inputSchema": schema,
-		})
+			"annotations": t.Annotations.wire(t.Title),
+		}
+		if t.Title != "" {
+			d["title"] = t.Title
+		}
+		if t.OutputSchema != nil {
+			d["outputSchema"] = t.OutputSchema
+		}
+		out = append(out, d)
 	}
 	return out
 }

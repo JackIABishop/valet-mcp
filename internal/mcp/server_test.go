@@ -156,28 +156,85 @@ func TestUnknownToolAndMethodAreDistinguishable(t *testing.T) {
 		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"missing","arguments":{}}}`,
 	)
 
-	for i, want := range []string{"unknown method", "unknown tool"} {
+	for i, want := range []struct {
+		text string
+		code float64
+	}{{"unknown method", codeMethodNotFound}, {"unknown tool", codeInvalidParams}} {
 		rpcErr, ok := got[i]["error"].(map[string]any)
 		if !ok {
 			t.Fatalf("response %d has no error: %v", i, got[i])
 		}
-		if !strings.Contains(rpcErr["message"].(string), want) {
-			t.Errorf("response %d message = %q, want it to mention %q", i, rpcErr["message"], want)
+		if !strings.Contains(rpcErr["message"].(string), want.text) || rpcErr["code"] != want.code {
+			t.Errorf("response %d = %v, want code %v mentioning %q", i, rpcErr, want.code, want.text)
 		}
 	}
 }
 
-func TestInitializeEchoesTheClientProtocolVersion(t *testing.T) {
+func TestInitializeNegotiatesTheProtocolVersion(t *testing.T) {
 	s := testServer(t)
 
 	got := drive(t, s,
-		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}`)
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"2099-01-01"}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"initialize","params":{}}`,
+	)
 
-	result := got[0]["result"].(map[string]any)
-	if result["protocolVersion"] != "2024-11-05" {
-		t.Errorf("protocolVersion = %v, want the client's own version echoed back", result["protocolVersion"])
+	cases := []struct{ got, want, why string }{
+		{versionOf(got[0]), "2024-11-05", "a supported older version is honoured"},
+		{versionOf(got[1]), LatestProtocolVersion(), "an unknown version gets the newest Valet speaks, not an echo"},
+		{versionOf(got[2]), LatestProtocolVersion(), "no version gets the newest"},
 	}
-	if result["instructions"] != "test instructions" {
+	for _, c := range cases {
+		if c.got != c.want {
+			t.Errorf("protocolVersion = %q, want %q: %s", c.got, c.want, c.why)
+		}
+	}
+
+	if got[0]["result"].(map[string]any)["instructions"] != "test instructions" {
 		t.Error("instructions must be returned at initialize — they are the assistant's operating manual")
+	}
+}
+
+func versionOf(resp map[string]any) string {
+	v, _ := resp["result"].(map[string]any)["protocolVersion"].(string)
+	return v
+}
+
+func TestToolsListCarriesAnnotationsAndOutputSchema(t *testing.T) {
+	reader := okTool("read_it", `{"n": 1}`)
+	reader.Title = "Read it"
+	reader.Annotations = Annotations{ReadOnly: true}
+	reader.OutputSchema = map[string]any{"type": "object"}
+	writer := okTool("write_it", "done")
+	writer.Annotations = Annotations{Idempotent: true}
+
+	got := drive(t, testServer(t, reader, writer),
+		`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_it"}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"write_it"}}`,
+	)
+
+	tools := got[0]["result"].(map[string]any)["tools"].([]any)
+	read := tools[0].(map[string]any)
+	write := tools[1].(map[string]any)
+
+	ra := read["annotations"].(map[string]any)
+	if ra["readOnlyHint"] != true || ra["title"] != "Read it" || read["outputSchema"] == nil {
+		t.Errorf("read tool descriptor = %v", read)
+	}
+	if _, has := ra["destructiveHint"]; has {
+		t.Error("destructiveHint is meaningless on a read-only tool and should be left out")
+	}
+	wa := write["annotations"].(map[string]any)
+	if wa["readOnlyHint"] != false || wa["destructiveHint"] != false || wa["idempotentHint"] != true {
+		t.Errorf("write tool annotations = %v", wa)
+	}
+
+	readResult := got[1]["result"].(map[string]any)
+	if sc, ok := readResult["structuredContent"].(map[string]any); !ok || sc["n"] != float64(1) {
+		t.Errorf("structuredContent = %v, want the parsed JSON result", readResult["structuredContent"])
+	}
+	if _, has := got[2]["result"].(map[string]any)["structuredContent"]; has {
+		t.Error("a tool without an output schema should not return structuredContent")
 	}
 }

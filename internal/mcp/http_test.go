@@ -152,3 +152,86 @@ func TestHTTPAndStdioProduceTheSameResponse(t *testing.T) {
 		t.Errorf("transports disagree:\n stdio: %s\n  http: %s", stdioJSON, httpJSON)
 	}
 }
+
+func TestBearerTokenOnTheBarePath(t *testing.T) {
+	h := httpServer(t)
+	const body = `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
+
+	for _, c := range []struct {
+		header string
+		want   int
+	}{
+		{"Bearer " + testToken, http.StatusOK},
+		{"bearer " + testToken, http.StatusOK},
+		{"Bearer wrong-token-padding-padding-pad", http.StatusNotFound},
+		{"Basic " + testToken, http.StatusNotFound},
+		{testToken, http.StatusNotFound},
+		{"", http.StatusNotFound},
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(body))
+		if c.header != "" {
+			req.Header.Set("Authorization", c.header)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != c.want {
+			t.Errorf("Authorization %q: status %d, want %d", c.header, rec.Code, c.want)
+		}
+	}
+}
+
+// A page on another site must not be able to drive the server from a
+// visitor's browser, even if it somehow has the URL.
+func TestCrossOriginBrowserRequestsAreRefused(t *testing.T) {
+	s := testServer(t, okTool("echo", "echoed"))
+	h, err := HTTPHandler(s, testToken, HTTPOptions{AllowedOrigins: []string{"http://localhost:6274/"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, c := range []struct {
+		origin string
+		want   int
+	}{
+		{"", http.StatusOK},                      // not a browser
+		{"https://example.com", http.StatusOK},   // same origin as the request
+		{"http://localhost:6274", http.StatusOK}, // explicitly allowed
+		{"https://evil.example", http.StatusForbidden},
+		{"null", http.StatusForbidden},
+	} {
+		req := httptest.NewRequest(http.MethodPost, "https://example.com/mcp/"+testToken,
+			strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ping"}`))
+		if c.origin != "" {
+			req.Header.Set("Origin", c.origin)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != c.want {
+			t.Errorf("Origin %q: status %d, want %d", c.origin, rec.Code, c.want)
+		}
+	}
+}
+
+func TestUnsupportedProtocolVersionHeaderIsRejected(t *testing.T) {
+	h := httpServer(t)
+	for _, c := range []struct {
+		version string
+		want    int
+	}{
+		{"", http.StatusOK},
+		{LatestProtocolVersion(), http.StatusOK},
+		{"2024-11-05", http.StatusOK},
+		{"1999-01-01", http.StatusBadRequest},
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/mcp/"+testToken,
+			strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ping"}`))
+		if c.version != "" {
+			req.Header.Set("MCP-Protocol-Version", c.version)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != c.want {
+			t.Errorf("MCP-Protocol-Version %q: status %d, want %d", c.version, rec.Code, c.want)
+		}
+	}
+}

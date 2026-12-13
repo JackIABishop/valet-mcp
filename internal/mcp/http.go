@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 )
 
@@ -13,29 +14,54 @@ import (
 // rewritten style brief section, which is a few kilobytes.
 const maxRequestBytes = 1 << 20 // 1MB
 
-// HTTPHandler serves MCP over HTTP at /mcp/<token>, for reaching the server
-// from claude.ai as a custom connector.
+// HTTPOptions tunes the HTTP transport. The zero value is safe.
+type HTTPOptions struct {
+	// AllowedOrigins are extra browser origins, such as
+	// "http://localhost:6274" for the MCP Inspector, that may call the
+	// endpoint. Requests with no Origin header (every non-browser client)
+	// and same-origin requests are always allowed.
+	AllowedOrigins []string
+}
+
+// HTTPHandler serves MCP over Streamable HTTP for remote clients.
 //
-// The token lives in the path rather than a header because claude.ai's custom
-// connector configuration takes a URL and little else. For a single-user
-// wardrobe database that is the right trade: it protects the write tools
-// without the moving parts of a full OAuth exchange.
+// There are two ways to present the token, because clients differ:
 //
-// A wrong token gets 404, not 401. A 401 confirms something is there to find.
-func HTTPHandler(s *Server, token string) (http.Handler, error) {
+//   - POST /mcp/<token>, for clients whose connector setup takes a URL and
+//     nothing else, such as a claude.ai custom connector.
+//   - POST /mcp with "Authorization: Bearer <token>", for everything else.
+//     A header stays out of access logs, so prefer it where the client allows.
+//
+// For a single-user wardrobe database a static token is the right trade: it
+// protects the write tools without the moving parts of an OAuth server.
+//
+// A wrong or missing token gets 404, not 401. A 401 confirms something is
+// there to find.
+func HTTPHandler(s *Server, token string, opts ...HTTPOptions) (http.Handler, error) {
 	if len(strings.TrimSpace(token)) < 24 {
 		return nil, fmt.Errorf("token must be at least 24 characters; generate one with: openssl rand -hex 32")
 	}
+	var o HTTPOptions
+	if len(opts) > 0 {
+		o = opts[0]
+	}
+	allowed := make(map[string]bool, len(o.AllowedOrigins))
+	for _, origin := range o.AllowedOrigins {
+		if origin = strings.TrimRight(strings.TrimSpace(origin), "/"); origin != "" {
+			allowed[origin] = true
+		}
+	}
 
-	mux := http.NewServeMux()
-	prefix := "/mcp/"
-
-	mux.HandleFunc(prefix, func(w http.ResponseWriter, r *http.Request) {
-		supplied := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, prefix), "/")
-
-		// Constant time, so the endpoint cannot be found by timing guesses.
-		if subtle.ConstantTimeCompare([]byte(supplied), []byte(token)) != 1 {
-			http.NotFound(w, r)
+	serve := func(w http.ResponseWriter, r *http.Request) {
+		// Checked only after the token, so an unauthenticated caller learns
+		// nothing about what a valid request would need.
+		if !originAllowed(r, allowed) {
+			http.Error(w, "origin not allowed", http.StatusForbidden)
+			return
+		}
+		if v := r.Header.Get("MCP-Protocol-Version"); v != "" && !SupportsVersion(v) {
+			http.Error(w, fmt.Sprintf("unsupported MCP-Protocol-Version %q; this server speaks %s",
+				v, strings.Join(supportedVersions, ", ")), http.StatusBadRequest)
 			return
 		}
 
@@ -52,17 +78,60 @@ func HTTPHandler(s *Server, token string) (http.Handler, error) {
 			w.Header().Set("Allow", "POST")
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		}
+	}
+
+	mux := http.NewServeMux()
+	const prefix = "/mcp/"
+
+	mux.HandleFunc(prefix, func(w http.ResponseWriter, r *http.Request) {
+		supplied := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, prefix), "/")
+		if !tokenMatches(supplied, token) {
+			http.NotFound(w, r)
+			return
+		}
+		serve(w, r)
 	})
 
-	// Registering the bare path explicitly suppresses ServeMux's automatic
-	// 301 from /mcp to /mcp/. That redirect is a disclosure: it confirms
-	// something is mounted there before any token has been supplied.
-	mux.HandleFunc(strings.TrimSuffix(prefix, "/"), http.NotFound)
+	// Registering the bare path explicitly also suppresses ServeMux's
+	// automatic 301 from /mcp to /mcp/, which would confirm something is
+	// mounted there before any token has been supplied.
+	mux.HandleFunc("/mcp", func(w http.ResponseWriter, r *http.Request) {
+		scheme, supplied, ok := strings.Cut(r.Header.Get("Authorization"), " ")
+		if !ok || !strings.EqualFold(scheme, "Bearer") || !tokenMatches(strings.TrimSpace(supplied), token) {
+			http.NotFound(w, r)
+			return
+		}
+		serve(w, r)
+	})
 
-	// Anything outside the token path is not acknowledged at all.
+	// Anything else is not acknowledged at all.
 	mux.HandleFunc("/", http.NotFound)
 
 	return mux, nil
+}
+
+// tokenMatches compares in constant time, so the token cannot be recovered
+// by timing guesses.
+func tokenMatches(supplied, token string) bool {
+	return subtle.ConstantTimeCompare([]byte(supplied), []byte(token)) == 1
+}
+
+// originAllowed implements the transport's defence against DNS rebinding: a
+// browser page on another site must not be able to drive the server. Requests
+// without an Origin header are not from a browser and are allowed.
+func originAllowed(r *http.Request, allowed map[string]bool) bool {
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return true
+	}
+	if allowed[strings.TrimRight(origin, "/")] {
+		return true
+	}
+	u, err := url.Parse(origin)
+	if err != nil || u.Host == "" {
+		return false
+	}
+	return strings.EqualFold(u.Host, r.Host)
 }
 
 func servePost(s *Server, w http.ResponseWriter, r *http.Request) {

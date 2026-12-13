@@ -43,6 +43,79 @@ var itemCategories = []string{
 	"bag", "glove", "fragrance", "other",
 }
 
+// Output schemas for the read tools that return structured results. They
+// describe the JSON the tools already produce, so a client can use the result
+// directly; additional properties are allowed so a new field is not a
+// breaking change.
+var (
+	intSchema    = map[string]any{"type": "integer"}
+	stringSchema = map[string]any{"type": "string"}
+	boolSchema   = map[string]any{"type": "boolean"}
+
+	itemSchema = objectSchema(map[string]any{
+		"id":              intSchema,
+		"name":            stringSchema,
+		"category":        stringSchema,
+		"subcategory":     stringSchema,
+		"colour_temp":     stringSchema,
+		"colour":          stringSchema,
+		"formality":       stringSchema,
+		"season":          stringSchema,
+		"status":          stringSchema,
+		"location":        stringSchema,
+		"brand":           stringSchema,
+		"size":            stringSchema,
+		"notes":           stringSchema,
+		"wear_count":      intSchema,
+		"last_worn":       stringSchema,
+		"days_since_worn": intSchema,
+		"on_cooldown":     boolSchema,
+		"cooldown_days":   intSchema,
+		"is_stale":        boolSchema,
+		"never_worn":      boolSchema,
+	}, "id", "name", "category", "status", "location", "wear_count")
+
+	directionSchema = objectSchema(map[string]any{
+		"name":                 stringSchema,
+		"occasion":             stringSchema,
+		"status":               stringSchema,
+		"target_per_fortnight": map[string]any{"type": "number"},
+		"wears_last_14_days":   intSchema,
+		"last_worn":            stringSchema,
+		"days_since_worn":      intSchema,
+	}, "name", "status", "wears_last_14_days")
+
+	outfitSchema = objectSchema(map[string]any{
+		"id":          intSchema,
+		"worn_on":     stringSchema,
+		"title":       stringSchema,
+		"description": stringSchema,
+		"occasion":    stringSchema,
+		"direction":   stringSchema,
+		"weather":     map[string]any{"type": "object"},
+		"rating":      intSchema,
+		"notes":       stringSchema,
+		"items": arrayOf(objectSchema(map[string]any{
+			"item_id": intSchema,
+			"name":    stringSchema,
+			"role":    stringSchema,
+			"detail":  stringSchema,
+		}, "role")),
+	}, "id", "worn_on", "occasion", "items")
+)
+
+func objectSchema(properties map[string]any, required ...string) map[string]any {
+	out := map[string]any{"type": "object", "properties": properties}
+	if len(required) > 0 {
+		out["required"] = required
+	}
+	return out
+}
+
+func arrayOf(items map[string]any) map[string]any {
+	return map[string]any{"type": "array", "items": items}
+}
+
 // WardrobeTools returns the tool set backed by conn.
 func WardrobeTools(conn *sql.DB) []Tool {
 	return []Tool{
@@ -61,7 +134,9 @@ func WardrobeTools(conn *sql.DB) []Tool {
 
 func styleBriefTool(conn *sql.DB) Tool {
 	return Tool{
-		Name: "get_style_brief",
+		Name:        "get_style_brief",
+		Title:       "Get style brief",
+		Annotations: Annotations{ReadOnly: true},
 		Description: "Return the user's complete styling rules: palette, weather " +
 			"rules, colour tone pairing, rotation preferences, the fit output format " +
 			"and anything else they have written down. " +
@@ -84,7 +159,13 @@ func styleBriefTool(conn *sql.DB) Tool {
 
 func wardrobeTool(conn *sql.DB) Tool {
 	return Tool{
-		Name: "get_wardrobe",
+		Name:        "get_wardrobe",
+		Title:       "Get wardrobe",
+		Annotations: Annotations{ReadOnly: true},
+		OutputSchema: objectSchema(map[string]any{
+			"count": intSchema,
+			"items": arrayOf(itemSchema),
+		}, "count", "items"),
 		Description: "Return the user's wardrobe items with rotation state attached. " +
 			"Every item carries last_worn, wear_count, on_cooldown, is_stale, its " +
 			"location (wardrobe or storage) and its own styling notes. " +
@@ -160,6 +241,9 @@ func wardrobeTool(conn *sql.DB) Tool {
 				return "", fmt.Errorf("could not read the wardrobe: %w", err)
 			}
 
+			if items == nil {
+				items = []db.Item{} // the output schema promises an array, never null
+			}
 			return encodeResult(map[string]any{
 				"count": len(items),
 				"items": items,
@@ -170,7 +254,17 @@ func wardrobeTool(conn *sql.DB) Tool {
 
 func rotationStateTool(conn *sql.DB) Tool {
 	return Tool{
-		Name: "get_rotation_state",
+		Name:        "get_rotation_state",
+		Title:       "Get rotation state",
+		Annotations: Annotations{ReadOnly: true},
+		OutputSchema: objectSchema(map[string]any{
+			"threshold_days":   intSchema,
+			"stale_count":      intSchema,
+			"stale_items":      arrayOf(itemSchema),
+			"never_worn_count": intSchema,
+			"never_worn_items": arrayOf(itemSchema),
+			"directions":       arrayOf(directionSchema),
+		}, "stale_items", "never_worn_items", "directions"),
 		Description: "Return what has gone stale and which fit directions are " +
 			"under-used. Two parts: items unworn beyond their category's threshold, " +
 			"and each direction's wears in the last fortnight against target. " +
@@ -232,6 +326,9 @@ func rotationStateTool(conn *sql.DB) Tool {
 				return "", fmt.Errorf("could not read direction health: %w", err)
 			}
 
+			if directions == nil {
+				directions = []db.DirectionHealth{}
+			}
 			return encodeResult(map[string]any{
 				"threshold_days":   in.ThresholdDays,
 				"stale_count":      len(stale),
@@ -291,7 +388,11 @@ func fitFormat(ctx context.Context, conn *sql.DB) (fit.Format, error) {
 
 func logOutfitTool(conn *sql.DB) Tool {
 	return Tool{
-		Name: "log_outfit",
+		Name:  "log_outfit",
+		Title: "Log outfit",
+		// Re-logging a date replaces that day's record: destructive, but
+		// the same call twice leaves the same result.
+		Annotations: Annotations{Destructive: true, Idempotent: true},
 		Description: "Record what the user wore on a date, and return it as a fit " +
 			"card: markdown to keep in notes, plus a title, body and date ready for " +
 			"a to-do or journal app. " +
@@ -442,7 +543,9 @@ func logOutfitTool(conn *sql.DB) Tool {
 
 func addItemTool(conn *sql.DB) Tool {
 	return Tool{
-		Name: "add_item",
+		Name:        "add_item",
+		Title:       "Add item",
+		Annotations: Annotations{},
 		Description: "Add a piece to the user's wardrobe, or record something they want " +
 			"to buy. Use status 'wishlist' for the latter. " +
 			"Owning a piece and wanting another of it is not a contradiction — a " +
@@ -505,7 +608,10 @@ func addItemTool(conn *sql.DB) Tool {
 
 func updateItemsTool(conn *sql.DB) Tool {
 	return Tool{
-		Name: "update_items",
+		Name:  "update_items",
+		Title: "Update items",
+		// Overwrites field values, though every previous value is logged.
+		Annotations: Annotations{Destructive: true, Idempotent: true},
 		Description: "Change fields on one or more wardrobe items. Every supplied " +
 			"field is applied to every listed item, so this handles both a single " +
 			"correction and a bulk pass — setting the season on forty items at once, " +
@@ -579,7 +685,13 @@ func updateItemsTool(conn *sql.DB) Tool {
 
 func outfitHistoryTool(conn *sql.DB) Tool {
 	return Tool{
-		Name: "get_outfit_history",
+		Name:        "get_outfit_history",
+		Title:       "Get outfit history",
+		Annotations: Annotations{ReadOnly: true},
+		OutputSchema: objectSchema(map[string]any{
+			"count":   intSchema,
+			"outfits": arrayOf(outfitSchema),
+		}, "count", "outfits"),
 		Description: "Return outfits the user has already worn, newest first, with the " +
 			"pieces in each and the weather as it was forecast at the time. " +
 			"Use it for questions like 'what did I wear to the last client thing?' or " +
@@ -611,6 +723,9 @@ func outfitHistoryTool(conn *sql.DB) Tool {
 				return "", fmt.Errorf("could not read outfit history: %w", err)
 			}
 
+			if outfits == nil {
+				outfits = []db.LoggedOutfit{}
+			}
 			return encodeResult(map[string]any{
 				"count":   len(outfits),
 				"outfits": outfits,
@@ -621,7 +736,10 @@ func outfitHistoryTool(conn *sql.DB) Tool {
 
 func updateStyleBriefTool(conn *sql.DB) Tool {
 	return Tool{
-		Name: "update_style_brief",
+		Name:  "update_style_brief",
+		Title: "Update style brief",
+		// Supersedes rather than deletes: the old text stays on record.
+		Annotations: Annotations{},
 		Description: "Rewrite one section of the user's styling rules. " +
 			"The section slug is printed under each heading in get_style_brief. " +
 			"Supply the section's complete new text: it supersedes the previous " +
@@ -684,7 +802,9 @@ func updateStyleBriefTool(conn *sql.DB) Tool {
 
 func moveItemsTool(conn *sql.DB) Tool {
 	return Tool{
-		Name: "move_items",
+		Name:        "move_items",
+		Title:       "Move items",
+		Annotations: Annotations{Idempotent: true},
 		Description: "Move items between the main wardrobe and the storage wardrobe. " +
 			"Storage is somewhere in the house the off-season pieces go — " +
 			"reachable, just not to hand. " +
@@ -775,7 +895,9 @@ func moveItemsTool(conn *sql.DB) Tool {
 
 func changeoverTool(conn *sql.DB) Tool {
 	return Tool{
-		Name: "get_changeover_plan",
+		Name:        "get_changeover_plan",
+		Title:       "Get changeover plan",
+		Annotations: Annotations{ReadOnly: true},
 		Description: "Work out the twice-yearly wardrobe swap for a season: what " +
 			"is in the main wardrobe that belongs in storage, and what is in storage " +
 			"that should come out. " +

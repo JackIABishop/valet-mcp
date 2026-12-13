@@ -50,7 +50,8 @@ Usage:
   valet version
 
 The database defaults to ./valet.db and is created on first use.
-HTTP mode reads its access token from VALET_TOKEN.
+HTTP mode reads its access token from VALET_TOKEN, and extra browser origins
+allowed to call it (comma-separated) from VALET_ALLOWED_ORIGINS.
 `
 
 func main() {
@@ -381,10 +382,12 @@ func serveHTTP(ctx context.Context, conn *sql.DB, server *mcp.Server, addr, dbPa
 		return errors.New("VALET_TOKEN is not set.\n" +
 			"  Generate one:  openssl rand -hex 32\n" +
 			"  Then:          VALET_TOKEN=<token> valet --http :8080\n" +
-			"  Connector URL: https://<host>/mcp/<token>")
+			"  Connector:     https://<host>/mcp/<token>, or /mcp with Authorization: Bearer <token>")
 	}
 
-	mcpHandler, err := mcp.HTTPHandler(server, token)
+	mcpHandler, err := mcp.HTTPHandler(server, token, mcp.HTTPOptions{
+		AllowedOrigins: strings.Split(os.Getenv("VALET_ALLOWED_ORIGINS"), ","),
+	})
 	if err != nil {
 		return fmt.Errorf("build HTTP handler: %w", err)
 	}
