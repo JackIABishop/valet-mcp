@@ -932,3 +932,16 @@ func changeoverTool(conn *sql.DB) Tool {
 		},
 	}
 }
+
+// ReadOnly keeps only the tools annotated read-only. The rest are removed
+// from discovery and dispatch alike, so a client that ignores annotations
+// still cannot call them.
+func ReadOnly(tools []Tool) []Tool {
+	out := make([]Tool, 0, len(tools))
+	for _, t := range tools {
+		if t.Annotations.ReadOnly {
+			out = append(out, t)
+		}
+	}
+	return out
+}

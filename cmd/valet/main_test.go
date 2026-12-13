@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -56,5 +57,21 @@ func TestConfigRejectsBadValuesWhenSet(t *testing.T) {
 func TestUnknownCommandIsAnError(t *testing.T) {
 	if err := run([]string{"serve-please"}); err == nil {
 		t.Error("an unknown command should not silently start the server")
+	}
+}
+
+func TestDefaultDatabaseIsInTheUserConfigFolder(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("HOME", dir)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
+
+	if err := run([]string{"config", "set", "fit.date_format", "dmy"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := defaultDB(), filepath.Join(dir, "config", "valet", "valet.db"); got != want {
+		t.Errorf("defaultDB() = %s, want %s", got, want)
+	}
+	if _, err := os.Stat(defaultDB()); err != nil {
+		t.Errorf("database was not created in the config folder: %v", err)
 	}
 }

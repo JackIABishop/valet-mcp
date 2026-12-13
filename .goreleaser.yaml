@@ -19,6 +19,8 @@ archives:
     files:
       - README.md
       - LICENSE
+      - THIRD_PARTY_NOTICES.md
+      - third_party/**/*
       - examples/demo-wardrobe.json
 
 checksum:

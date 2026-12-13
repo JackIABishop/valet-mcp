@@ -59,7 +59,9 @@ or *"What haven't I worn in a while?"*
 | `move_items` | Moves pieces between the wardrobe and storage | write |
 
 Every tool carries MCP annotations (read-only, destructive, idempotent), so a
-client can auto-approve the reads and ask before the writes. The three
+client can auto-approve the reads and ask before the writes. To rule out
+changes entirely, start it with `--read-only-tools` and the five write tools
+are not offered at all. The three
 *structured* tools also declare an output schema and return
 `structuredContent`.
 
@@ -91,23 +93,27 @@ When: 2026-01-06
 
 ## Your own wardrobe
 
+Without `--db`, Valet keeps its database at `valet/valet.db` in your user
+config folder (`~/Library/Application Support` on macOS, `~/.config` on
+Linux), so every client and shell finds the same one.
+
 Write your wardrobe as JSON and import it into a new database.
 [`examples/demo-wardrobe.json`](examples/demo-wardrobe.json) is a complete
 example; [docs/wardrobe-format.md](docs/wardrobe-format.md) describes every
 field.
 
 ```bash
-valet import --db ~/valet.db my-wardrobe.json
-valet export --db ~/valet.db > backup.json     # the same format back out
+valet import my-wardrobe.json
+valet export > backup.json     # the same format back out
 ```
 
 Anything personal is configuration, not code:
 
 ```bash
-valet config --db ~/valet.db set instructions - < my-instructions.md
-valet config --db ~/valet.db set fit.date_format dmy
-valet config --db ~/valet.db set fit.labels '{"wearable":"Tracker"}'
-valet config --db ~/valet.db list
+valet config set instructions - < my-instructions.md
+valet config set fit.date_format dmy
+valet config set fit.labels '{"wearable":"Tracker"}'
+valet config list
 ```
 
 `instructions` are what the assistant reads when it connects: your name, where
@@ -122,7 +128,7 @@ from a phone.
 
 ```bash
 export VALET_TOKEN=$(openssl rand -hex 32)
-valet --db ~/valet.db --http :8080
+valet --http :8080
 ```
 
 | Client | Connects to |
@@ -178,4 +184,6 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | ./valet --db de
 
 ## Licence
 
-MIT
+MIT. Dependency licences are listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and included with every
+release.

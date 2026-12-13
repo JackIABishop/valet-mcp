@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"sort"
 	"strings"
 	"syscall"
@@ -39,7 +40,7 @@ var version = "dev"
 const usage = `Valet serves a wardrobe database to an AI stylist over MCP.
 
 Usage:
-  valet [--db FILE]                     serve MCP over stdio (default)
+  valet [--db FILE] [--read-only-tools] serve MCP over stdio (default)
   valet [--db FILE] --http :8080        serve MCP and the web UI over HTTP
   valet demo   [--db FILE] [--force]    create a database with a demo wardrobe
   valet import [--db FILE] WARDROBE.json
@@ -49,7 +50,10 @@ Usage:
   valet --db FILE --restore FILE [--force]
   valet version
 
-The database defaults to ./valet.db and is created on first use.
+The database defaults to valet/valet.db in your user config folder
+(~/Library/Application Support on macOS, ~/.config on Linux, %AppData% on
+Windows) and is created on first use. --read-only-tools hides every tool that
+changes the wardrobe.
 HTTP mode reads its access token from VALET_TOKEN, and extra browser origins
 allowed to call it (comma-separated) from VALET_ALLOWED_ORIGINS.
 `
@@ -87,7 +91,8 @@ func runServe(args []string) error {
 	fs := flag.NewFlagSet("valet", flag.ContinueOnError)
 	fs.Usage = func() { fmt.Fprint(os.Stderr, usage) }
 	var (
-		dbPath      = fs.String("db", "valet.db", "path to the wardrobe database")
+		dbPath      = fs.String("db", defaultDB(), "path to the wardrobe database")
+		readOnly    = fs.Bool("read-only-tools", false, "expose only the read tools; nothing can change the wardrobe")
 		httpAddr    = fs.String("http", "", "serve the web UI and MCP over HTTP on this address, e.g. :8080 (default: stdio MCP)")
 		backupPath  = fs.String("backup", "", "write a consistent online backup to this path, then exit")
 		restorePath = fs.String("restore", "", "restore this backup into --db, then exit")
@@ -110,7 +115,7 @@ func runServe(args []string) error {
 		return nil
 	}
 
-	conn, err := db.Open(*dbPath)
+	conn, err := openDB(*dbPath)
 	if err != nil {
 		return fmt.Errorf("open wardrobe database: %w", err)
 	}
@@ -127,7 +132,11 @@ func runServe(args []string) error {
 	if err != nil {
 		return err
 	}
-	server, err := mcp.NewServer("valet", version, instructions, mcp.WardrobeTools(conn))
+	tools := mcp.WardrobeTools(conn)
+	if *readOnly {
+		tools = mcp.ReadOnly(tools)
+	}
+	server, err := mcp.NewServer("valet", version, instructions, tools)
 	if err != nil {
 		return fmt.Errorf("build MCP server: %w", err)
 	}
@@ -139,6 +148,27 @@ func runServe(args []string) error {
 		return serveHTTP(ctx, conn, server, *httpAddr, *dbPath)
 	}
 	return serveStdio(ctx, server, *dbPath)
+}
+
+// defaultDB is where the wardrobe lives when --db is not given: in the user's
+// config folder, not wherever the command happens to be run from, so every
+// client and every shell finds the same database.
+func defaultDB() string {
+	base, err := os.UserConfigDir()
+	if err != nil {
+		return "valet.db"
+	}
+	return filepath.Join(base, "valet", "valet.db")
+}
+
+// openDB opens path, creating its folder first.
+func openDB(path string) (*sql.DB, error) {
+	if dir := filepath.Dir(path); dir != "." {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return nil, fmt.Errorf("create %s: %w", dir, err)
+		}
+	}
+	return db.Open(path)
 }
 
 // serverInstructions are the owner's own, if set, and the generic default
@@ -183,7 +213,7 @@ func runDemo(args []string) error {
 		return err
 	}
 
-	conn, err := db.Open(*dbPath)
+	conn, err := openDB(*dbPath)
 	if err != nil {
 		return err
 	}
@@ -200,7 +230,7 @@ func runDemo(args []string) error {
 
 func runImport(args []string) error {
 	fs := flag.NewFlagSet("valet import", flag.ContinueOnError)
-	dbPath := fs.String("db", "valet.db", "database to import into; must hold no wardrobe yet")
+	dbPath := fs.String("db", defaultDB(), "database to import into; must hold no wardrobe yet")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -218,7 +248,7 @@ func runImport(args []string) error {
 		return err
 	}
 
-	conn, err := db.Open(*dbPath)
+	conn, err := openDB(*dbPath)
 	if err != nil {
 		return err
 	}
@@ -233,7 +263,7 @@ func runImport(args []string) error {
 
 func runExport(args []string) error {
 	fs := flag.NewFlagSet("valet export", flag.ContinueOnError)
-	dbPath := fs.String("db", "valet.db", "database to export")
+	dbPath := fs.String("db", defaultDB(), "database to export")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -268,7 +298,7 @@ func runExport(args []string) error {
 
 func runConfig(args []string) error {
 	fs := flag.NewFlagSet("valet config", flag.ContinueOnError)
-	dbPath := fs.String("db", "valet.db", "database to configure")
+	dbPath := fs.String("db", defaultDB(), "database to configure")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -277,7 +307,7 @@ func runConfig(args []string) error {
 		rest = []string{"list"}
 	}
 
-	conn, err := db.Open(*dbPath)
+	conn, err := openDB(*dbPath)
 	if err != nil {
 		return err
 	}

@@ -42,8 +42,8 @@ anything about the wardrobe.
 ## Backups
 
 ```bash
-valet --db valet.db --backup backups/valet-$(date +%F).db   # consistent while running
-valet export --db valet.db > valet-$(date +%F).json          # readable, re-importable
+valet --backup backups/valet-$(date +%F).db   # consistent while running
+valet export > valet-$(date +%F).json          # readable, re-importable
 scripts/backup-fly.sh <app> backups/                         # pull a backup from Fly
 ```
 

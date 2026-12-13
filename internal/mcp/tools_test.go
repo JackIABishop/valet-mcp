@@ -119,3 +119,19 @@ func conforms(v any, schema map[string]any, path string) error {
 	}
 	return nil
 }
+
+func TestReadOnlyRemovesEveryWriteTool(t *testing.T) {
+	s := testServer(t, ReadOnly(WardrobeTools(nil))...)
+	got := drive(t, s,
+		`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"log_outfit","arguments":{}}}`,
+	)
+	for _, tool := range got[0]["result"].(map[string]any)["tools"].([]any) {
+		if ann := tool.(map[string]any)["annotations"].(map[string]any); ann["readOnlyHint"] != true {
+			t.Errorf("%v is listed in read-only mode", tool.(map[string]any)["name"])
+		}
+	}
+	if _, isErr := got[1]["error"]; !isErr {
+		t.Error("a write tool must not be callable in read-only mode, even by a client that ignores the list")
+	}
+}
