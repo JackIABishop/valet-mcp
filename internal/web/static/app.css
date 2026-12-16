@@ -111,6 +111,8 @@ h3 { font-size: 1rem; }
 }
 
 label { color: var(--ink-soft); display: grid; font-size: .78rem; font-weight: 750; gap: .42rem; letter-spacing: .025em; }
+label.checkbox { align-items: center; display: flex; flex-wrap: wrap; gap: .5rem; }
+label.checkbox input { width: auto; }
 input, select, textarea {
   background: #fff;
   border: 1px solid #c8d0db;

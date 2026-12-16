@@ -397,7 +397,7 @@ func Export(ctx context.Context, conn *sql.DB) (Document, error) {
 		       o.weather_rain_pct, COALESCE(o.weather_conditions,''), o.uv_index,
 		       COALESCE(o.spf_note,''), COALESCE(o.extras_note,''), COALESCE(o.notes,''), o.rating
 		FROM outfits o LEFT JOIN directions d ON d.id = o.direction_id
-		ORDER BY o.worn_on`,
+		ORDER BY o.worn_on, o.id`,
 		func(rows *sql.Rows) error {
 			var o Outfit
 			var id int64
@@ -465,8 +465,6 @@ func explain(err error) error {
 		return fmt.Errorf("%w (is the category one Valet knows? see `valet categories`)", err)
 	case strings.Contains(msg, "CHECK"):
 		return fmt.Errorf("%w (a value is outside its allowed set: check colour_temp, formality, season, status, location and rating)", err)
-	case strings.Contains(msg, "UNIQUE") && strings.Contains(msg, "worn_on"):
-		return fmt.Errorf("%w (one outfit per date)", err)
 	}
 	return err
 }

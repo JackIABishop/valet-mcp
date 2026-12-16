@@ -108,11 +108,19 @@ separately from items that were worn and then left.
 Folded into one list, the three pieces that have genuinely been forgotten are
 buried under two hundred that simply have no data yet.
 
-## 9. One outfit per day, corrected in place
+## 9. Several outfits a day, each corrected in place
 
-**Decision.** `outfits.worn_on` is unique. Logging a date again replaces that
-day's record.
+**Decision.** A date can hold more than one outfit. `log_outfit` adds one with
+`add_another`, and corrects one in place with `outfit_id`, keeping its id. With
+neither, a date with no outfit gets one and a date with exactly one is
+corrected; a date with several is refused until the caller says which. Wear
+counts are days worn, so a piece under both of a day's outfits counts once.
 
 **Why.** A fit changes after it is confirmed: it rains, a meeting moves. The
-record should reflect what was worn, not every draft of it. That is also why
-`log_outfit` is annotated idempotent: retrying it is safe.
+record should reflect what was worn, not every draft of it, so correcting stays
+the default for a single-outfit day. But an office fit and an evening fit are
+two records, not drafts of one, and the first version of Valet, with a unique
+`worn_on`, silently replaced the office fit when the evening one was logged.
+Refusing an ambiguous re-log is safer than guessing which outfit was meant.
+`log_outfit` is no longer annotated idempotent, since `add_another` twice logs
+two outfits.
