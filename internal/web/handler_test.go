@@ -353,3 +353,27 @@ func seededDirection(t *testing.T, conn *sql.DB) string {
 func ptr(s string) *string          { return &s }
 func strconvFormat(id int64) string { return strconv.FormatInt(id, 10) }
 func ptrFloat(f float64) *float64   { return &f }
+
+// Ticking "another outfit for this day" must keep the outfit already logged.
+func TestLogOutfitCanAddASecondOutfitForTheDay(t *testing.T) {
+	conn, h, cookie := webTest(t)
+	id := addWebItem(t, conn, "Black penny loafers", "footwear")
+	for _, extra := range []string{"", "1"} {
+		form := url.Values{
+			"worn_on": {"2026-12-16"},
+			"role":    {"shoes"},
+			"item_id": {strconvFormat(id)},
+		}
+		if extra != "" {
+			form.Set("add_another", extra)
+		}
+		if rec := authenticatedRequest(t, h, cookie, http.MethodPost, "/log", form); rec.Code != http.StatusSeeOther {
+			t.Fatalf("log status = %d: %s", rec.Code, rec.Body.String())
+		}
+	}
+	var n int
+	conn.QueryRow(`SELECT count(*) FROM outfits WHERE worn_on = '2026-12-16'`).Scan(&n)
+	if n != 2 {
+		t.Errorf("got %d outfits for the day, want 2", n)
+	}
+}

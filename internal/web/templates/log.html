@@ -13,6 +13,7 @@
         <label>Date worn<input type="date" name="worn_on" value="{{.Date}}" required></label>
         <label>Occasion<select name="occasion"><option value="casual">Casual</option><option value="smart-casual">Smart casual</option><option value="office">Office</option><option value="formal">Formal</option></select></label>
       </div>
+      <label class="checkbox"><input type="checkbox" name="add_another" value="1"> Another outfit for this day <span class="hint">keeps any outfit already logged for the date; leave unticked to correct it</span></label>
       <label>Title <span class="hint">optional</span><input type="text" name="title" placeholder="Friday at the office"></label>
       <label>Fit direction <span class="hint">optional</span>
         <select name="direction"><option value="">No direction</option>{{range .Directions}}<option value="{{.Name}}">{{.Name}}</option>{{end}}</select>

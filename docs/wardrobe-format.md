@@ -100,7 +100,8 @@ on record so it is never suggested again.
 
 ## outfits
 
-One per date.
+One entry per outfit. A date may have several (an office fit and an
+evening fit); they are exported in the order they were logged.
 
 ```json
 {

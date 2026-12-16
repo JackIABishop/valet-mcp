@@ -81,8 +81,8 @@ model would only see that the connection failed.
 Annotations are hints about a tool's behaviour: `readOnlyHint`,
 `destructiveHint`, `idempotentHint` and `openWorldHint`. Clients use them to
 decide what to auto-approve. Valet marks every `get_` tool read-only, and
-marks `log_outfit` destructive but idempotent, because logging a date again
-replaces that day but doing it twice is harmless.
+marks `log_outfit` destructive but not idempotent: correcting an outfit
+replaces its record, and adding one twice logs two outfits.
 
 A tool that declares an `outputSchema` must return `structuredContent`
 matching it. Valet's read tools already produced JSON text, so the server

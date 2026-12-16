@@ -311,12 +311,13 @@ func (h *handler) logOutfit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_, _, err := db.LogOutfitFrom(r.Context(), h.db, db.OutfitInput{
-		WornOn:    wornOn,
-		Title:     strings.TrimSpace(r.FormValue("title")),
-		Occasion:  strings.TrimSpace(r.FormValue("occasion")),
-		Direction: strings.TrimSpace(r.FormValue("direction")),
-		Notes:     strings.TrimSpace(r.FormValue("notes")),
-		Items:     items,
+		WornOn:     wornOn,
+		Title:      strings.TrimSpace(r.FormValue("title")),
+		Occasion:   strings.TrimSpace(r.FormValue("occasion")),
+		Direction:  strings.TrimSpace(r.FormValue("direction")),
+		Notes:      strings.TrimSpace(r.FormValue("notes")),
+		Items:      items,
+		AddAnother: r.FormValue("add_another") != "",
 	}, "app")
 	if err != nil {
 		h.renderError(w, http.StatusUnprocessableEntity, "Could not save the outfit", err, "/log")

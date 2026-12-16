@@ -390,16 +390,21 @@ func logOutfitTool(conn *sql.DB) Tool {
 	return Tool{
 		Name:  "log_outfit",
 		Title: "Log outfit",
-		// Re-logging a date replaces that day's record: destructive, but
-		// the same call twice leaves the same result.
-		Annotations: Annotations{Destructive: true, Idempotent: true},
+		// Correcting an outfit replaces its record, so it is destructive. It is
+		// not idempotent: with add_another, the same call twice logs two outfits.
+		Annotations: Annotations{Destructive: true},
 		Description: "Record what the user wore on a date, and return it as a fit " +
 			"card: markdown to keep in notes, plus a title, body and date ready for " +
 			"a to-do or journal app. " +
 			"Call this when the user confirms a fit. A swap made before they confirm " +
 			"is just conversation and should not be logged. " +
-			"Logging the same date again corrects the existing record rather than " +
-			"creating a second one, so use it freely when they change their mind. " +
+			"A day can hold more than one outfit (office, then evening). " +
+			"To add a further outfit for a date that already has one, set add_another. " +
+			"To correct a logged outfit, pass its outfit_id (from get_outfit_history or " +
+			"an earlier log_outfit result): only that outfit changes, and it keeps its id. " +
+			"With neither, a date with no outfit gets a new one and a date with exactly " +
+			"one is corrected, so re-logging a single-outfit day when they change their " +
+			"mind still works; a date with several is refused until you say which. " +
 			"Identify items by item_id from get_wardrobe where possible; names are " +
 			"accepted but an ambiguous one is rejected rather than guessed at.",
 		InputSchema: map[string]any{
@@ -409,6 +414,14 @@ func logOutfitTool(conn *sql.DB) Tool {
 				"worn_on": map[string]any{
 					"type":        "string",
 					"description": "Date worn, YYYY-MM-DD.",
+				},
+				"add_another": map[string]any{
+					"type":        "boolean",
+					"description": "Add this as a further outfit for the date, leaving any already logged untouched. For an evening fit after the office one.",
+				},
+				"outfit_id": map[string]any{
+					"type":        "integer",
+					"description": "Correct this logged outfit, and only it. Must be logged for worn_on. Not with add_another.",
 				},
 				"title": map[string]any{
 					"type":        "string",
@@ -471,6 +484,8 @@ func logOutfitTool(conn *sql.DB) Tool {
 				ExtrasNote  string          `json:"extras_note"`
 				Notes       string          `json:"notes"`
 				Rating      *int            `json:"rating"`
+				AddAnother  bool            `json:"add_another"`
+				OutfitID    int64           `json:"outfit_id"`
 			}
 			if err := decodeArgs(args, &in); err != nil {
 				return "", err
@@ -488,12 +503,13 @@ func logOutfitTool(conn *sql.DB) Tool {
 				return "", fmt.Errorf("worn_on must be YYYY-MM-DD, got %q", in.WornOn)
 			}
 
-			outfitID, resolved, err := db.LogOutfit(ctx, conn, db.OutfitInput{
+			logged, resolved, err := db.LogOutfitFrom(ctx, conn, db.OutfitInput{
 				WornOn: in.WornOn, Title: in.Title, Description: in.Description,
 				Occasion: in.Occasion, Direction: in.Direction, Weather: in.Weather,
 				SPFNote: in.SPFNote, ExtrasNote: in.ExtrasNote, Notes: in.Notes,
 				Rating: in.Rating, Items: in.Items,
-			})
+				AddAnother: in.AddAnother, OutfitID: in.OutfitID,
+			}, "mcp")
 			if err != nil {
 				return "", fmt.Errorf("could not log the outfit: %w", err)
 			}
@@ -527,9 +543,13 @@ func logOutfitTool(conn *sql.DB) Tool {
 			}
 
 			return encodeResult(map[string]any{
-				"outfit_id": outfitID,
+				"outfit_id": logged.OutfitID,
 				"logged_on": in.WornOn,
-				"markdown":  f.Render(),
+				// created or corrected, and the day's other outfits, so a
+				// correction that hit the wrong outfit is visible at once.
+				"action":              map[string]string{"create": "created", "update": "corrected"}[logged.Action],
+				"other_outfits_today": logged.SameDay,
+				"markdown":            f.Render(),
 				"task": map[string]any{
 					"title": f.Heading(),
 					"notes": f.Body(),
